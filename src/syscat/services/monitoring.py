@@ -1,0 +1,96 @@
+from threading import Condition
+import time
+from PySide6.QtCore import QThread, QObject, Signal, Slot
+from ..models.metrics import Metric as M
+from ..monitoring.registry import ProviderRegistry
+from ..monitoring.history import MetricHistory
+
+SLOW = {M.BATTERY_HEALTH: 60, M.DISK: 30, M.BATTERY: 5, M.BATTERY_POWER: 5, M.BATTERY_TEMP: 5, M.PRESSURE: 5, M.CPU_TEMP: 2, M.GPU_TEMP: 2, M.CPU_POWER: 2, M.GPU_POWER: 2, M.ANE: 2, M.PROCESSES: 2, M.PROCESS_GPU: 2}
+
+
+class MonitoringWorker(QThread):
+    sampled = Signal(object)
+
+    def __init__(self):
+        super().__init__()
+        self.cv = Condition()
+        self.active = set()
+        self.interval = 1.0
+        self.stopping = False
+
+    def update(self, active, interval):
+        with self.cv:
+            self.active = set(active)
+            self.interval = interval
+            self.cv.notify_all()
+
+    def stop(self):
+        with self.cv:
+            self.stopping = True
+            self.cv.notify_all()
+
+    def run(self):
+        registry = ProviderRegistry.default()
+        last = {}
+        try:
+            while True:
+                with self.cv:
+                    if self.stopping:
+                        break
+                    active, interval = set(self.active), self.interval
+                now = time.monotonic()
+                last = {m:t for m,t in last.items() if m in active}
+                due = {m for m in active if now - last.get(m, float("-inf")) >= max(interval, SLOW.get(m, 0))}
+                readings = registry.collect(due, active)
+                if readings:
+                    self.sampled.emit(readings)
+                for m in due:
+                    last[m] = now
+                with self.cv:
+                    if self.stopping:
+                        break
+                    if self.active == active and self.interval == interval:
+                        self.cv.wait(timeout=0.2 if active else None)
+        finally:
+            registry.close()
+
+
+class MonitoringService(QObject):
+    sampled = Signal(object)
+
+    def __init__(self, interval=1.0):
+        super().__init__()
+        self.interval = interval
+        self.consumers = {}
+        self.latest = {}
+        self.history = MetricHistory()
+        self.worker = MonitoringWorker()
+        self.worker.sampled.connect(self.receive)
+        self.worker.start()
+
+    def subscribe(self, consumer, metrics):
+        self.consumers[consumer] = set(metrics)
+        self.refresh()
+
+    def unsubscribe(self, consumer):
+        self.consumers.pop(consumer, None)
+        self.refresh()
+
+    def refresh(self):
+        active = set().union(*self.consumers.values())
+        self.latest = {m:r for m,r in self.latest.items() if m in active}
+        self.worker.update(active, self.interval)
+
+    @Slot(object)
+    def receive(self, readings):
+        active = set().union(*self.consumers.values())
+        readings = [r for r in readings if r.metric in active]
+        for r in readings:
+            self.latest[r.metric] = r
+            self.history.append(r)
+        if readings:
+            self.sampled.emit(readings)
+
+    def stop(self):
+        self.worker.stop()
+        self.worker.wait()

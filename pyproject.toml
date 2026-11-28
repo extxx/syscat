@@ -1,0 +1,41 @@
+[project]
+name = "syscat"
+version = "0.1.0"
+description = "Add your description here"
+authors = [
+    { name = "Extx" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "actop>=1.9.12",
+    "darwin-perf",
+    "numpy>=2.5.5",
+    "psutil>=7.2.2",
+    "pydantic>=2.14.4",
+    "pyobjc-framework-cocoa>=13.1",
+    "pyobjc-framework-quartz>=13.1",
+    "pyobjc-framework-servicemanagement>=13.1",
+    "pyqt-liquidglass>=0.1.0",
+    "pyqtgraph>=0.14.0",
+    "pyside6>=6.12.0",
+    "sqlalchemy>=2.1.9",
+]
+
+[project.scripts]
+syscat = "syscat:main"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+darwin-perf = { git = "https://github.com/adammikulis/metal-smi.git" }
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pyinstaller>=6.22.3",
+    "pytest>=9.2.0",
+    "pytest-qt>=4.5.0",
+    "ruff>=0.17.6",
+]
