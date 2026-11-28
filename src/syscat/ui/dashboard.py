@@ -1,3 +1,4 @@
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -51,6 +52,11 @@ PAGE_DESCRIPTIONS = {
 }
 
 
+class PassivePlotWidget(pg.PlotWidget):
+    def wheelEvent(self, ev):
+        ev.ignore()
+
+
 class MetricCard(QWidget):
     def __init__(self, metric: Metric) -> None:
         super().__init__()
@@ -83,7 +89,7 @@ class MetricCard(QWidget):
             Metric.UPTIME,
             Metric.FPS,
         }:
-            self.graph = pg.PlotWidget()
+            self.graph = PassivePlotWidget()
             self.graph.setMinimumHeight(125)
             self.graph.setMaximumHeight(170)
             self.graph.setBackground("#1b1f25")
@@ -151,7 +157,13 @@ class MetricCard(QWidget):
             color = self.chart_color if i == 0 else pg.intColor(i)
             curve.setPen(pg.mkPen(color, width=1.7))
 
-    def refresh(self, latest, history, unit: str | None = None):
+    def refresh(
+        self,
+        latest,
+        history,
+        unit: str | None = None,
+        formatted_value: str | None = None,
+    ):
         if unit is None:
             unit = UNITS.get(self.metric_id, "")
 
@@ -162,16 +174,28 @@ class MetricCard(QWidget):
             self.axis_unit = unit
 
         if self.metric_id == Metric.FPS:
-            self.value.setText("Unavailable — no universal frame capture backend")
+            self.value.setText("Unavailable - no universal frame capture backend")
         else:
-            self.value.setText(display(latest, unit=unit))
-        if latest:
-            self.value.setToolTip(latest.provider or "Unavailable or warming up")
-        if not self.graph:
+            self.value.setText(
+                formatted_value
+                if formatted_value is not None
+                else display(latest, unit=unit)
+            )
+
+        self.value.setToolTip(
+            latest.provider
+            if latest and latest.provider
+            else "Unavailable or warming up"
+        )
+
+        if self.graph is None:
             return
-        import time
+
+        from ..models.metrics import Reading
+        from ..services.monitoring import SLOW
 
         now = time.time()
+
         numeric = [
             r
             for r in history
@@ -182,10 +206,12 @@ class MetricCard(QWidget):
                 and isinstance(r.value[0], (int, float))
             )
         ]
+
         n = max(
             (len(r.value) if isinstance(r.value, tuple) else 1 for r in numeric),
             default=1,
         )
+
         while len(self.curves) < n:
             self.curves.append(
                 self.graph.plot(
@@ -197,43 +223,56 @@ class MetricCard(QWidget):
                     )
                 )
             )
-        # Explicit breaks prevent drawing a continuous line across idle periods.
-        from ..services.monitoring import SLOW
+
+        while len(self.curves) > n:
+            curve = self.curves.pop()
+            self.graph.removeItem(curve)
 
         threshold = max(10, SLOW.get(self.metric_id, 0) * 2.5)
+
         expanded = []
         previous = None
+
+        # Preserve graph gaps between inactive sampling periods.
         for reading in history:
             if previous and reading.timestamp - previous.timestamp > threshold:
-                from ..models.metrics import Reading
-
                 expanded.append(
                     Reading(
                         metric=self.metric_id,
                         timestamp=(previous.timestamp + reading.timestamp) / 2,
                     )
                 )
+
             expanded.append(reading)
             previous = reading
-        history = expanded
-        x = np.array([(r.timestamp - now) / 60 for r in history], dtype=float)
+
+        x = np.array(
+            [(r.timestamp - now) / 60 for r in expanded],
+            dtype=float,
+        )
+
         for i, curve in enumerate(self.curves):
             y = []
-            for r in history:
-                val = r.value
-                if isinstance(val, (int, float)) and i == 0:
-                    y.append(val)
+
+            for reading in expanded:
+                value = reading.value
+
+                if isinstance(value, (int, float)) and i == 0:
+                    y.append(value)
+
                 elif (
-                    isinstance(val, tuple)
-                    and len(val) > i
-                    and isinstance(val[i], (int, float))
+                    isinstance(value, tuple)
+                    and len(value) > i
+                    and isinstance(value[i], (int, float))
                 ):
-                    y.append(val[i])
+                    y.append(value[i])
+
                 else:
                     y.append(float("nan"))
+
             curve.setData(
                 x,
-                np.array(y) * multiplier,
+                np.array(y, dtype=float) * multiplier,
                 connect="finite",
             )
 
@@ -326,6 +365,7 @@ class DashboardWindow(QMainWindow):
         self.sidebar.currentTextChanged.connect(self.open_page)
         self.monitor.sampled.connect(self.on_samples)
         self.controller.config.changed.connect(self.apply_theme)
+        self.controller.config.changed.connect(self.refresh_current)
         self.controller.recording.changed.connect(self.refresh_sessions)
         self.controller.recording.committed.connect(self.refresh_sessions)
         self.apply_theme()
@@ -359,6 +399,8 @@ class DashboardWindow(QMainWindow):
                 scroll = QScrollArea()
                 scroll.setWidgetResizable(True)
                 body = QWidget()
+                body.setObjectName("pageContent")
+                body.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
                 v = QVBoxLayout(body)
                 v.setContentsMargins(0, 0, 6, 6)
 
@@ -459,15 +501,22 @@ class DashboardWindow(QMainWindow):
 
     def refresh_current(self):
         item = self.sidebar.currentItem()
+
         if not item:
             return
+
         name = item.text()
+
         for card in self.cards.get(name, []):
+            metric = card.metric_id
+
             card.refresh(
-                self.monitor.latest.get(card.metric_id),
-                self.monitor.history.get(card.metric_id),
-                self.monitor.network_units.unit(card.metric_id),
+                self.monitor.latest.get(metric),
+                self.monitor.history.get(metric),
+                self.monitor.network_units.unit(metric),
+                self.monitor.format_metric(metric),
             )
+
         if name == "Processes":
             self.refresh_processes()
 

@@ -30,6 +30,7 @@ class OverlayConfig(BaseModel):
 class AppConfig(BaseModel):
     overlay: OverlayConfig = Field(default_factory=OverlayConfig)
     theme: Literal["system", "light", "dark"] = "system"
+    ram_display: Literal["capacity", "percentage"] = "capacity"
     interval: float = Field(default=1.0, ge=0.5, le=10)
     launch_at_login: bool = False
     recording_metrics: list[Metric] = Field(

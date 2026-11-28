@@ -57,9 +57,7 @@ class OverlayWindow(GlassWindow):
         for metric in c.metrics:
             if metric in {Metric.PROCESSES, Metric.PROCESS_GPU}:
                 continue
-            label = QLabel(
-                f"{metric.value}: {self.monitor.format_metric(metric)}"
-            )
+            label = QLabel(f"{metric.value}: {self.monitor.format_metric(metric)}")
             label.setStyleSheet(
                 f"font-size: {int(13 * c.scale)}px; padding: 3px; background: transparent;"
             )

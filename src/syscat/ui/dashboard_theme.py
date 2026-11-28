@@ -36,6 +36,10 @@ def dashboard_stylesheet(dark: bool) -> str:
             color: $text;
         }
 
+        QWidget#pageContent {
+            background: $bg;
+        }
+
         QLabel {
             color: $text;
             background: transparent;

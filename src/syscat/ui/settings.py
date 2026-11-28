@@ -40,6 +40,20 @@ class SettingsPanel(QWidget):
         self.theme.addItems(["system", "light", "dark"])
         self.theme.currentTextChanged.connect(lambda v: self.change("theme", v))
         form.addRow("Dashboard theme", self.theme)
+
+        self.ram_display = QComboBox()
+        self.ram_display.addItem("Capacity (GB)", "capacity")
+        self.ram_display.addItem("Percentage (%)", "percentage")
+        self.ram_display.setToolTip(
+            "Choose how RAM usage is displayed in the dashboard and overlay."
+        )
+        self.ram_display.currentIndexChanged.connect(
+            lambda _: self.change(
+                "ram_display",
+                self.ram_display.currentData(),
+            )
+        )
+        form.addRow("RAM display format", self.ram_display)
         self.interval = QDoubleSpinBox()
         self.interval.setRange(0.5, 10)
         self.interval.setSingleStep(0.5)
@@ -178,6 +192,9 @@ class SettingsPanel(QWidget):
             o = c.overlay
             self.login.setChecked(c.launch_at_login)
             self.theme.setCurrentText(c.theme)
+            self.ram_display.setCurrentIndex(
+                max(0, self.ram_display.findData(c.ram_display))
+            )
             self.interval.setValue(c.interval)
             self.enabled.setChecked(o.enabled)
             self.glass.setChecked(o.glass)

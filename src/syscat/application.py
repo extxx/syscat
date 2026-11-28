@@ -123,7 +123,10 @@ class Application(QObject):
             self.repository = RecordingRepository(self.db)
 
             # Initialize services
-            self.monitor = MonitoringService(self.config.value.interval)
+            self.monitor = MonitoringService(
+                self.config.value.interval,
+                ram_display=self.config.value.ram_display,
+            )
             self.recording = RecordingService(self.monitor, self.repository)
 
             self.recording.error.connect(
@@ -164,6 +167,7 @@ class Application(QObject):
 
     def apply_config(self):
         self.monitor.interval = self.config.value.interval
+        self.monitor.ram_display = self.config.value.ram_display
         self.monitor.refresh()
         if self.overlay.use_glass != self.config.value.overlay.glass:
             old = self.overlay
