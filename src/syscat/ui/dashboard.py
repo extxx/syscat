@@ -320,7 +320,7 @@ class DashboardWindow(QMainWindow):
         self.sidebar.addItems([*PAGES, "Sessions", "Settings"])
         nav.addWidget(self.sidebar, 1)
 
-        version = QLabel("SysCat / v0.1.0")
+        version = QLabel("SysCat / v1.0.0")
         version.setObjectName("muted")
         nav.addWidget(version)
 

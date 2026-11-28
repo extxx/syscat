@@ -38,7 +38,7 @@ class Application(QObject):
         super().__init__()
         self.qt = qt
         self.qt.setApplicationName("SysCat")
-        self.qt.setApplicationVersion("0.1.0")
+        self.qt.setApplicationVersion("1.0.0")
         self.qt.setQuitOnLastWindowClosed(False)
         self.qt.setWindowIcon(QIcon(str(APP_ICON)))
         self.directory = data_directory()
@@ -123,7 +123,7 @@ class Application(QObject):
 
             # Initialize configuration and database
             self.config = ConfigService(self.directory / "config.json")
-            self.db = DatabaseManager(self.directory / "databases", "0.1.0")
+            self.db = DatabaseManager(self.directory / "databases", "1.0.0")
             self.repository = RecordingRepository(self.db)
 
             # Initialize services
