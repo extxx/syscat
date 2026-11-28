@@ -23,4 +23,7 @@ dist/
 .coverage
 
 # Environment variables
-.env
+.env/
+
+# macOS distribution artifacts
+*.dmg
