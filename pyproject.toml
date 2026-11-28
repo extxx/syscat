@@ -35,7 +35,34 @@ darwin-perf = { git = "https://github.com/adammikulis/metal-smi.git" }
 dev = [
     "mypy>=2.4.1",
     "pyinstaller>=6.22.3",
+    "pyright>=1.1.414",
     "pytest>=9.2.0",
     "pytest-qt>=4.5.0",
     "ruff>=0.17.6",
 ]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+src = ["src"]
+
+[tool.ruff.lint]
+select = [
+    "E",    # PEP 8 errors
+    "W",    # PEP 8 warnings
+    "F",    # Pyflakes
+    "I",    # Import sorting
+    "B",    # Potential bugs
+    "UP",   # Modern Python syntax
+    "SIM",  # Code simplification
+    "RUF",  # Ruff-specific improvements
+    "C4",   # Comprehension improvements
+]
+ignore = ["E501", "W191"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+skip-magic-trailing-comma = false
+docstring-code-format = true

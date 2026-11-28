@@ -1,11 +1,27 @@
-from threading import Condition
 import time
-from PySide6.QtCore import QThread, QObject, Signal, Slot
-from ..models.metrics import Metric as M
-from ..monitoring.registry import ProviderRegistry
-from ..monitoring.history import MetricHistory
+from threading import Condition
 
-SLOW = {M.BATTERY_HEALTH: 60, M.DISK: 30, M.BATTERY: 5, M.BATTERY_POWER: 5, M.BATTERY_TEMP: 5, M.PRESSURE: 5, M.CPU_TEMP: 2, M.GPU_TEMP: 2, M.CPU_POWER: 2, M.GPU_POWER: 2, M.ANE: 2, M.PROCESSES: 2, M.PROCESS_GPU: 2}
+from PySide6.QtCore import QObject, QThread, Signal, Slot
+
+from ..models.metrics import Metric as M
+from ..monitoring.history import MetricHistory
+from ..monitoring.registry import ProviderRegistry
+
+SLOW = {
+    M.BATTERY_HEALTH: 60,
+    M.DISK: 30,
+    M.BATTERY: 5,
+    M.BATTERY_POWER: 5,
+    M.BATTERY_TEMP: 5,
+    M.PRESSURE: 5,
+    M.CPU_TEMP: 2,
+    M.GPU_TEMP: 2,
+    M.CPU_POWER: 2,
+    M.GPU_POWER: 2,
+    M.ANE: 2,
+    M.PROCESSES: 2,
+    M.PROCESS_GPU: 2,
+}
 
 
 class MonitoringWorker(QThread):
@@ -39,8 +55,12 @@ class MonitoringWorker(QThread):
                         break
                     active, interval = set(self.active), self.interval
                 now = time.monotonic()
-                last = {m:t for m,t in last.items() if m in active}
-                due = {m for m in active if now - last.get(m, float("-inf")) >= max(interval, SLOW.get(m, 0))}
+                last = {m: t for m, t in last.items() if m in active}
+                due = {
+                    m
+                    for m in active
+                    if now - last.get(m, float("-inf")) >= max(interval, SLOW.get(m, 0))
+                }
                 readings = registry.collect(due, active)
                 if readings:
                     self.sampled.emit(readings)
@@ -78,7 +98,7 @@ class MonitoringService(QObject):
 
     def refresh(self):
         active = set().union(*self.consumers.values())
-        self.latest = {m:r for m,r in self.latest.items() if m in active}
+        self.latest = {m: r for m, r in self.latest.items() if m in active}
         self.worker.update(active, self.interval)
 
     @Slot(object)

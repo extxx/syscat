@@ -1,6 +1,7 @@
-from collections import defaultdict, deque
-from ..models.metrics import Metric, Reading
 import time
+from collections import defaultdict, deque
+
+from ..models.metrics import Metric, Reading
 
 
 class MetricHistory:

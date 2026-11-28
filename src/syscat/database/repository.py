@@ -1,5 +1,6 @@
-from sqlalchemy import select, delete
-from .models import RecordingSession, MetricSample
+from sqlalchemy import delete, select
+
+from .models import MetricSample, RecordingSession
 
 
 class RecordingRepository:
@@ -12,7 +13,17 @@ class RecordingRepository:
 
     def append(self, session_id, readings):
         with self.db.sessions.begin() as s:
-            s.add_all([MetricSample(session_id=session_id, timestamp=r.timestamp, metric=r.metric.value, payload=r.model_dump_json()) for r in readings])
+            s.add_all(
+                [
+                    MetricSample(
+                        session_id=session_id,
+                        timestamp=r.timestamp,
+                        metric=r.metric.value,
+                        payload=r.model_dump_json(),
+                    )
+                    for r in readings
+                ]
+            )
 
     def stop(self, session_id, timestamp):
         with self.db.sessions.begin() as s:
@@ -22,11 +33,22 @@ class RecordingRepository:
 
     def list(self):
         with self.db.sessions() as s:
-            return list(s.scalars(select(RecordingSession).order_by(RecordingSession.started_at.desc())))
+            return list(
+                s.scalars(
+                    select(RecordingSession).order_by(
+                        RecordingSession.started_at.desc()
+                    )
+                )
+            )
 
     def samples(self, session_id):
         with self.db.sessions() as s:
-            query = select(MetricSample).where(MetricSample.session_id == session_id).order_by(MetricSample.id).execution_options(yield_per=500)
+            query = (
+                select(MetricSample)
+                .where(MetricSample.session_id == session_id)
+                .order_by(MetricSample.id)
+                .execution_options(yield_per=500)
+            )
             for row in s.scalars(query):
                 yield row.payload
 
