@@ -1,6 +1,8 @@
 [project]
 name = "SysCat"
 version = "1.0.0"
+license = "MIT"
+license-files = ["LICENSE"]
 description = "Add your description here"
 authors = [
     { name = "Extx" }
@@ -23,6 +25,12 @@ dependencies = [
 
 [project.scripts]
 syscat = "syscat:main"
+
+[project.urls]
+Homepage = "https://github.com/extxx/syscat"
+Repository = "https://github.com/extxx/syscat"
+Issues = "https://github.com/extxx/syscat/issues"
+Changelog = "https://github.com/extxx/syscat/releases"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]
