@@ -1,10 +1,9 @@
 # -*- mode: python ; coding: utf-8 -*-
-from PyInstaller.utils.hooks import collect_all
-from PyInstaller.utils.hooks import copy_metadata
+from PyInstaller.utils.hooks import collect_all, collect_submodules, copy_metadata
 
 datas = [('src/syscat/assets/app_icon.png', 'syscat/assets'), ('src/syscat/assets/menubar_icon.png', 'syscat/assets')]
 binaries = []
-hiddenimports = []
+hiddenimports = collect_submodules("syscat.monitoring.providers")
 datas += copy_metadata('syscat')
 tmp_ret = collect_all('actop')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
