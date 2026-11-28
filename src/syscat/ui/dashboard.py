@@ -7,6 +7,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QFileDialog,
+    QGridLayout,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -23,11 +24,31 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..models.metrics import PAGES, PERCENT, UNITS, Metric, display
+from ..models.metrics import (
+    NETWORK_METRICS,
+    PAGES,
+    PERCENT,
+    UNITS,
+    Metric,
+    display,
+)
+from .dashboard_theme import dashboard_stylesheet
 from .settings import SettingsPanel
 
-DARK = """QMainWindow, QWidget#dashboard {background:#151b23;color:#e5eaf2;} QLabel {color:#e5eaf2;} QListWidget, QTableWidget, QLineEdit, QComboBox, QDoubleSpinBox {background:#202934;color:#e5eaf2;border:1px solid #394657;} QListWidget::item {padding:9px;} QListWidget::item:selected {background:#354b65;} QPushButton {background:#2b3a4d;color:#e5eaf2;border:1px solid #43546a;border-radius:5px;padding:7px;} QHeaderView::section {background:#263343;color:#e5eaf2;padding:5px;} QCheckBox {color:#e5eaf2;}"""
-LIGHT = """QMainWindow, QWidget#dashboard {background:#f0f3f7;color:#253044;} QLabel {color:#253044;} QListWidget, QTableWidget, QLineEdit, QComboBox, QDoubleSpinBox {background:#fff;color:#253044;border:1px solid #d4dbe5;} QListWidget::item {padding:9px;} QListWidget::item:selected {background:#d3e3f6;color:#182c44;} QPushButton {background:#e2e9f2;color:#253044;border:1px solid #c5d0de;border-radius:5px;padding:7px;}"""
+PAGE_DESCRIPTIONS = {
+    "Overview": "Real-time system performance",
+    "CPU": "Processor utilization, frequency and thermals",
+    "GPU": "Graphics performance and power consumption",
+    "Memory": "Physical memory, swap and memory pressure",
+    "Neural Engine": "Neural processing activity",
+    "Network": "Live upload and download throughput",
+    "Storage": "Disk capacity and transfer rates",
+    "Battery": "Battery condition, power and temperature",
+    "Processes": "Resource usage by running applications",
+    "System": "System information and uptime",
+    "Sessions": "Record and export performance statistics",
+    "Settings": "Manage syscat preferences",
+}
 
 
 class MetricCard(QWidget):
@@ -36,12 +57,20 @@ class MetricCard(QWidget):
 
         self.metric_id = metric
         self.setObjectName("metricCard")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        self.axis_unit = UNITS.get(metric, "")
+        self.chart_color = "#83a8e8"
 
         v = QVBoxLayout(self)
+        v.setContentsMargins(16, 14, 16, 12)
+        v.setSpacing(8)
 
         self.label = QLabel(metric.value)
+        self.label.setObjectName("metricTitle")
+
         self.value = QLabel("Waiting for sample")
-        self.value.setStyleSheet("font-size:22px;font-weight:600")
+        self.value.setObjectName("metricValue")
+        self.value.setWordWrap(True)
 
         v.addWidget(self.label)
         v.addWidget(self.value)
@@ -57,7 +86,7 @@ class MetricCard(QWidget):
             self.graph = pg.PlotWidget()
             self.graph.setMinimumHeight(125)
             self.graph.setMaximumHeight(170)
-            self.graph.setBackground("#202934")
+            self.graph.setBackground("#1b1f25")
 
             self.graph.showGrid(x=False, y=True, alpha=0.18)
             self.graph.setLabel("bottom", "Minutes ago")
@@ -89,11 +118,53 @@ class MetricCard(QWidget):
 
             v.addWidget(self.graph)
 
-    def refresh(self, latest, history):
+    def set_theme(self, dark: bool) -> None:
+        self.chart_color = "#83a8e8" if dark else "#356ebd"
+
+        if self.metric_id in {Metric.GPU, Metric.GPU_FREQ, Metric.GPU_POWER}:
+            self.chart_color = "#b0a0e8" if dark else "#7959ba"
+        elif self.metric_id in {
+            Metric.RAM,
+            Metric.SWAP,
+            Metric.DOWNLOAD,
+            Metric.UPLOAD,
+        }:
+            self.chart_color = "#70b6ac" if dark else "#248579"
+        elif self.metric_id in {Metric.CPU_TEMP, Metric.GPU_TEMP, Metric.BATTERY_TEMP}:
+            self.chart_color = "#d4a36f" if dark else "#b16f31"
+
+        if self.graph is None:
+            return
+
+        self.graph.setBackground("#1b1f25" if dark else "#ffffff")
+
+        plot = self.graph.getPlotItem()
+
+        if plot is not None:
+            for name in ("left", "bottom"):
+                axis = plot.getAxis(name)
+                if axis is not None:
+                    axis.setPen("#404650" if dark else "#dce1e8")
+                    axis.setTextPen("#9ba4b0" if dark else "#697381")
+
+        for i, curve in enumerate(self.curves):
+            color = self.chart_color if i == 0 else pg.intColor(i)
+            curve.setPen(pg.mkPen(color, width=1.7))
+
+    def refresh(self, latest, history, unit: str | None = None):
+        if unit is None:
+            unit = UNITS.get(self.metric_id, "")
+
+        multiplier = 1000 if self.metric_id in NETWORK_METRICS and unit == "KB/s" else 1
+
+        if self.graph is not None and self.axis_unit != unit:
+            self.graph.setLabel("left", unit)
+            self.axis_unit = unit
+
         if self.metric_id == Metric.FPS:
             self.value.setText("Unavailable — no universal frame capture backend")
         else:
-            self.value.setText(display(latest))
+            self.value.setText(display(latest, unit=unit))
         if latest:
             self.value.setToolTip(latest.provider or "Unavailable or warming up")
         if not self.graph:
@@ -119,7 +190,10 @@ class MetricCard(QWidget):
             self.curves.append(
                 self.graph.plot(
                     pen=pg.mkPen(
-                        pg.intColor(len(self.curves), hues=max(8, n)), width=1.5
+                        self.chart_color
+                        if not self.curves
+                        else pg.intColor(len(self.curves)),
+                        width=1.7,
                     )
                 )
             )
@@ -157,7 +231,11 @@ class MetricCard(QWidget):
                     y.append(val[i])
                 else:
                     y.append(float("nan"))
-            curve.setData(x, np.array(y), connect="finite")
+            curve.setData(
+                x,
+                np.array(y) * multiplier,
+                connect="finite",
+            )
 
 
 class DashboardWindow(QMainWindow):
@@ -167,18 +245,80 @@ class DashboardWindow(QMainWindow):
         self.monitor = controller.monitor
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setWindowTitle("syscat — System monitor")
-        self.resize(1050, 730)
+        self.card_grids: dict[str, QGridLayout] = {}
+        self.card_columns: dict[str, int] = {}
+
+        self.resize(1100, 760)
+        self.setMinimumSize(740, 520)
         root = QWidget()
         root.setObjectName("dashboard")
         self.setCentralWidget(root)
         h = QHBoxLayout(root)
-        h.setContentsMargins(12, 12, 12, 12)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(0)
+
+        sidebar_panel = QWidget()
+        sidebar_panel.setObjectName("sidebarPanel")
+        sidebar_panel.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        sidebar_panel.setFixedWidth(190)
+
+        nav = QVBoxLayout(sidebar_panel)
+        nav.setContentsMargins(12, 20, 12, 16)
+        nav.setSpacing(8)
+
+        brand = QLabel("syscat")
+        brand.setObjectName("brand")
+        nav.addWidget(brand)
+
+        subtitle = QLabel("SYSTEM MONITOR")
+        subtitle.setObjectName("muted")
+        nav.addWidget(subtitle)
+        nav.addSpacing(12)
+
         self.sidebar = QListWidget()
-        self.sidebar.setFixedWidth(165)
+        self.sidebar.setObjectName("sidebarNav")
+        self.sidebar.setSpacing(2)
         self.sidebar.addItems([*PAGES, "Sessions", "Settings"])
-        h.addWidget(self.sidebar)
+        nav.addWidget(self.sidebar, 1)
+
+        version = QLabel("syscat / v0.1.0")
+        version.setObjectName("muted")
+        nav.addWidget(version)
+
+        h.addWidget(sidebar_panel)
+
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(24, 22, 24, 18)
+        content_layout.setSpacing(20)
+
+        header = QHBoxLayout()
+        titles = QVBoxLayout()
+        titles.setSpacing(4)
+
+        self.page_title = QLabel("Overview")
+        self.page_title.setObjectName("pageTitle")
+        titles.addWidget(self.page_title)
+
+        self.page_subtitle = QLabel(PAGE_DESCRIPTIONS["Overview"])
+        self.page_subtitle.setObjectName("pageSubtitle")
+        titles.addWidget(self.page_subtitle)
+
+        header.addLayout(titles, 1)
+
+        self.live_status = QLabel("LIVE MONITORING")
+        self.live_status.setObjectName("statusLabel")
+        header.addWidget(
+            self.live_status,
+            0,
+            Qt.AlignmentFlag.AlignTop,
+        )
+
+        content_layout.addLayout(header)
+
         self.stack = QStackedWidget()
-        h.addWidget(self.stack, 1)
+        content_layout.addWidget(self.stack, 1)
+        h.addWidget(content, 1)
         self.pages = {}
         self.cards = {}
         self.process_table = None
@@ -199,11 +339,11 @@ class DashboardWindow(QMainWindow):
             theme == "system"
             and QGuiApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
         )
-        self.setStyleSheet(DARK if dark else LIGHT)
+        self.setStyleSheet(dashboard_stylesheet(dark))
+
         for cards in self.cards.values():
             for card in cards:
-                if card.graph:
-                    card.graph.setBackground("#202934" if dark else "#ffffff")
+                card.set_theme(dark)
 
     def open_page(self, name):
         if not name:
@@ -220,18 +360,28 @@ class DashboardWindow(QMainWindow):
                 scroll.setWidgetResizable(True)
                 body = QWidget()
                 v = QVBoxLayout(body)
-                heading = QLabel(name)
-                heading.setStyleSheet("font-size:26px;font-weight:600")
-                v.addWidget(heading)
+                v.setContentsMargins(0, 0, 6, 6)
+
+                grid = QGridLayout()
+                grid.setContentsMargins(0, 0, 0, 0)
+                grid.setHorizontalSpacing(12)
+                grid.setVerticalSpacing(12)
+
+                self.card_grids[name] = grid
                 self.cards[name] = [MetricCard(m) for m in PAGES[name]]
-                for card in self.cards[name]:
-                    v.addWidget(card)
+
+                v.addLayout(grid)
                 v.addStretch()
                 scroll.setWidget(body)
                 page = scroll
             self.pages[name] = page
             self.stack.addWidget(page)
+        self.page_title.setText(name)
+        self.page_subtitle.setText(PAGE_DESCRIPTIONS.get(name, ""))
+        self.live_status.setVisible(name in PAGES)
+
         self.stack.setCurrentWidget(self.pages[name])
+        self.reflow_cards()
         self.apply_theme()
         self.monitor.subscribe(
             "dashboard",
@@ -240,6 +390,41 @@ class DashboardWindow(QMainWindow):
         self.refresh_current()
         if name == "Sessions":
             self.refresh_sessions()
+
+    def reflow_cards(self) -> None:
+        width = self.width()
+
+        columns = 3 if width >= 1390 else 2 if width >= 940 else 1
+
+        for name, grid in self.card_grids.items():
+            if self.card_columns.get(name) == columns:
+                continue
+
+            cards = self.cards[name]
+
+            for card in cards:
+                grid.removeWidget(card)
+
+            for column in range(3):
+                grid.setColumnStretch(
+                    column,
+                    1 if column < columns else 0,
+                )
+
+            for i, card in enumerate(cards):
+                grid.addWidget(
+                    card,
+                    i // columns,
+                    i % columns,
+                )
+
+            self.card_columns[name] = columns
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+
+        if hasattr(self, "card_grids"):
+            self.reflow_cards()
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -281,6 +466,7 @@ class DashboardWindow(QMainWindow):
             card.refresh(
                 self.monitor.latest.get(card.metric_id),
                 self.monitor.history.get(card.metric_id),
+                self.monitor.network_units.unit(card.metric_id),
             )
         if name == "Processes":
             self.refresh_processes()
@@ -301,6 +487,10 @@ class DashboardWindow(QMainWindow):
         self.process_table.horizontalHeader().setSectionResizeMode(
             1, QHeaderView.ResizeMode.Stretch
         )
+        self.process_table.setAlternatingRowColors(True)
+        self.process_table.setShowGrid(False)
+        self.process_table.verticalHeader().hide()
+        self.process_table.verticalHeader().setDefaultSectionSize(36)
         v.addWidget(self.process_table)
         return page
 
@@ -361,6 +551,10 @@ class DashboardWindow(QMainWindow):
         self.session_table.horizontalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.Stretch
         )
+        self.session_table.setAlternatingRowColors(True)
+        self.session_table.setShowGrid(False)
+        self.session_table.verticalHeader().hide()
+        self.session_table.verticalHeader().setDefaultSectionSize(36)
         v.addWidget(self.session_table)
         return page
 

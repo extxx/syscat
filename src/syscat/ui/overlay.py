@@ -5,7 +5,7 @@ import objc
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QApplication, QBoxLayout, QLabel
 
-from ..models.metrics import Metric, display
+from ..models.metrics import Metric
 from .glass import GlassWindow
 
 log = logging.getLogger(__name__)
@@ -58,7 +58,7 @@ class OverlayWindow(GlassWindow):
             if metric in {Metric.PROCESSES, Metric.PROCESS_GPU}:
                 continue
             label = QLabel(
-                f"{metric.value}: {display(self.monitor.latest.get(metric))}"
+                f"{metric.value}: {self.monitor.format_reading(self.monitor.latest.get(metric))}"
             )
             label.setStyleSheet(
                 f"font-size: {int(13 * c.scale)}px; padding: 3px; background: transparent;"
@@ -117,7 +117,9 @@ class OverlayWindow(GlassWindow):
         old_size = self.size()
         for r in readings:
             if r.metric in self.labels:
-                self.labels[r.metric].setText(f"{r.metric.value}: {display(r)}")
+                self.labels[r.metric].setText(
+                    f"{r.metric.value}: {self.monitor.format_reading(r)}"
+                )
         if not self.dragging and self.isVisible():
             self.adjustSize()
             if self.size() != old_size:

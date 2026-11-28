@@ -106,15 +106,31 @@ UNITS = {
 }
 
 
-def display(reading: Reading | None) -> str:
+NETWORK_METRICS = frozenset(
+    {
+        Metric.DOWNLOAD,
+        Metric.UPLOAD,
+    }
+)
+
+
+def display(
+    reading: Reading | None,
+    *,
+    unit: str | None = None,
+) -> str:
     if reading is None or reading.value is None:
         return "N/A"
     value = reading.value
-    unit = UNITS.get(reading.metric, "")
+    if unit is None:
+        unit = UNITS.get(reading.metric, "")
     if isinstance(value, (int, float)):
         if reading.metric == Metric.UPTIME:
             seconds = int(value)
             return f"{seconds // 86400}d {seconds // 3600 % 24}h {seconds // 60 % 60}m"
+        if reading.metric in NETWORK_METRICS and unit == "KB/s":
+            value *= 1000
+
         return f"{value:.1f} {unit}".strip()
     if isinstance(value, str):
         return value

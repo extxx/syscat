@@ -4,7 +4,9 @@ from threading import Condition
 from PySide6.QtCore import QObject, QThread, Signal, Slot
 
 from ..models.metrics import Metric as M
+from ..models.metrics import Reading, display
 from ..monitoring.history import MetricHistory
+from ..monitoring.network_units import NetworkUnits
 from ..monitoring.registry import ProviderRegistry
 
 SLOW = {
@@ -84,6 +86,7 @@ class MonitoringService(QObject):
         self.consumers = {}
         self.latest = {}
         self.history = MetricHistory()
+        self.network_units = NetworkUnits()
         self.worker = MonitoringWorker()
         self.worker.sampled.connect(self.receive)
         self.worker.start()
@@ -99,7 +102,17 @@ class MonitoringService(QObject):
     def refresh(self):
         active = set().union(*self.consumers.values())
         self.latest = {m: r for m, r in self.latest.items() if m in active}
+        self.network_units.retain(active)
         self.worker.update(active, self.interval)
+
+    def format_reading(self, reading: Reading | None) -> str:
+        if reading is None:
+            return display(None)
+
+        return display(
+            reading,
+            unit=self.network_units.unit(reading.metric),
+        )
 
     @Slot(object)
     def receive(self, readings):
@@ -108,6 +121,7 @@ class MonitoringService(QObject):
         for r in readings:
             self.latest[r.metric] = r
             self.history.append(r)
+            self.network_units.update(r, self.interval)
         if readings:
             self.sampled.emit(readings)
 
