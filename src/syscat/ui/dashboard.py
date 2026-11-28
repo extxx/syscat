@@ -283,7 +283,7 @@ class DashboardWindow(QMainWindow):
         self.controller = controller
         self.monitor = controller.monitor
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.setWindowTitle("syscat — System monitor")
+        self.setWindowTitle("SysCat System Monitor")
         self.card_grids: dict[str, QGridLayout] = {}
         self.card_columns: dict[str, int] = {}
 
@@ -305,7 +305,7 @@ class DashboardWindow(QMainWindow):
         nav.setContentsMargins(12, 20, 12, 16)
         nav.setSpacing(8)
 
-        brand = QLabel("syscat")
+        brand = QLabel("SysCat")
         brand.setObjectName("brand")
         nav.addWidget(brand)
 
@@ -320,7 +320,7 @@ class DashboardWindow(QMainWindow):
         self.sidebar.addItems([*PAGES, "Sessions", "Settings"])
         nav.addWidget(self.sidebar, 1)
 
-        version = QLabel("syscat / v0.1.0")
+        version = QLabel("SysCat / v0.1.0")
         version.setObjectName("muted")
         nav.addWidget(version)
 
@@ -345,7 +345,7 @@ class DashboardWindow(QMainWindow):
 
         header.addLayout(titles, 1)
 
-        self.live_status = QLabel("LIVE MONITORING")
+        self.live_status = QLabel("Updated in Real Time")
         self.live_status.setObjectName("statusLabel")
         header.addWidget(
             self.live_status,

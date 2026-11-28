@@ -8,9 +8,10 @@ from pathlib import Path
 from types import FrameType
 
 from PySide6.QtCore import QLockFile, QObject, QStandardPaths, QTimer, QUrl, Signal
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtGui import QDesktopServices, QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox
 
+from .assets import APP_ICON
 from .database.engine import DatabaseManager
 from .database.repository import RecordingRepository
 from .native import startup
@@ -20,7 +21,7 @@ from .services.data import data_directory, delete_data
 from .services.export import export_session
 from .services.monitoring import MonitoringService
 from .services.recording import RecordingService
-from .ui.menubar import MenuBar, cat_icon
+from .ui.menubar import MenuBar
 from .ui.overlay import OverlayWindow
 from .ui.settings import SettingsWindow
 
@@ -36,10 +37,10 @@ class Application(QObject):
         qt = QApplication(sys.argv)
         super().__init__()
         self.qt = qt
-        self.qt.setApplicationName("syscat")
+        self.qt.setApplicationName("SysCat")
         self.qt.setApplicationVersion("0.1.0")
         self.qt.setQuitOnLastWindowClosed(False)
-        self.qt.setWindowIcon(cat_icon())
+        self.qt.setWindowIcon(QIcon(str(APP_ICON)))
         self.directory = data_directory()
         self.dashboard = None
         self.settings = None
@@ -68,13 +69,16 @@ class Application(QObject):
     def run(self):
         if platform.system() != "Darwin" or platform.machine() != "arm64":
             QMessageBox.critical(
-                None, "syscat", "This build targets Apple Silicon macOS."
+                None,
+                "SysCat",
+                "This build targets Apple Silicon macOS. "
+                "Please use another build or wait for your architecture to get support.",
             )
             return 1
 
         if not self.lock.tryLock(0):
             QMessageBox.information(
-                None, "syscat", "syscat is already running. Use the menu bar icon."
+                None, "SysCat", "Syscat is already running. Use the menu bar icon."
             )
             return 0
 
@@ -115,7 +119,7 @@ class Application(QObject):
                 self.console_handler.setFormatter(formatter)
                 logger.addHandler(self.console_handler)
 
-            log.info("Starting syscat %s", self.qt.applicationVersion())
+            log.info("Starting SysCat %s", self.qt.applicationVersion())
 
             # Initialize configuration and database
             self.config = ConfigService(self.directory / "config.json")
@@ -153,7 +157,7 @@ class Application(QObject):
 
         except Exception as exc:
             log.exception("Application failure")
-            QMessageBox.critical(None, "syscat", str(exc))
+            QMessageBox.critical(None, "SysCat", str(exc))
             return 1
 
         finally:
