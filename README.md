@@ -25,6 +25,20 @@
   <a href="#installation">Installation</a>
 </p>
 
+
+<p align="center">
+  <img src="src/assets/showcase/dashboard.png" width="95%" alt="SysCat Performance Dashboard">
+</p>
+
+<p align="center">
+  <img src="src/assets/showcase/overlay_vertical.png" width="47%" alt="Vertical Overlay">
+  <img src="src/assets/showcase/overlay_horizontal.png" width="47%" alt="Horizontal Overlay">
+</p>
+
+<p align="center">
+  <sub>Real-time performance dashboard and customizable vertical and horizontal Liquid Glass overlays.</sub>
+</p>
+
 ---
 
 ## Overview
@@ -95,10 +109,6 @@ interface or recording session.
 
 Metric availability depends on the hardware, operating
 system version, and available monitoring providers.
-
-## Screenshots
-
-<!-- Add dashboard and Liquid Glass overlay screenshots here. -->
 
 ## Compatibility
 
