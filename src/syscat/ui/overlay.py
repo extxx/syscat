@@ -58,7 +58,7 @@ class OverlayWindow(GlassWindow):
             if metric in {Metric.PROCESSES, Metric.PROCESS_GPU}:
                 continue
             label = QLabel(
-                f"{metric.value}: {self.monitor.format_reading(self.monitor.latest.get(metric))}"
+                f"{metric.value}: {self.monitor.format_metric(metric)}"
             )
             label.setStyleSheet(
                 f"font-size: {int(13 * c.scale)}px; padding: 3px; background: transparent;"
@@ -118,7 +118,7 @@ class OverlayWindow(GlassWindow):
         for r in readings:
             if r.metric in self.labels:
                 self.labels[r.metric].setText(
-                    f"{r.metric.value}: {self.monitor.format_reading(r)}"
+                    f"{r.metric.value}: {self.monitor.format_metric(r.metric)}"
                 )
         if not self.dragging and self.isVisible():
             self.adjustSize()

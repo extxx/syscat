@@ -3,7 +3,7 @@ from threading import Condition
 
 from PySide6.QtCore import QObject, QThread, Signal, Slot
 
-from ..models.metrics import Metric as M
+from ..models.metrics import Metric as M, Metric
 from ..models.metrics import Reading, display
 from ..monitoring.history import MetricHistory
 from ..monitoring.network_units import NetworkUnits
@@ -31,6 +31,9 @@ class MonitoringWorker(QThread):
 
     def __init__(self):
         super().__init__()
+
+        self.metric_waiting_since: dict[Metric, float] = {}
+
         self.cv = Condition()
         self.active = set()
         self.interval = 1.0
@@ -100,18 +103,50 @@ class MonitoringService(QObject):
         self.refresh()
 
     def refresh(self):
-        active = set().union(*self.consumers.values())
-        self.latest = {m: r for m, r in self.latest.items() if m in active}
+        active = {
+            metric
+            for metrics in self.subscriptions.values()
+            for metric in metrics
+        }
+
+        now = time.monotonic()
+
+        self.metric_waiting_since = {
+            metric: started
+            for metric, started in self.metric_waiting_since.items()
+            if metric in active
+        }
+
+        for metric in active:
+            self.metric_waiting_since.setdefault(metric, now)
+
         self.network_units.retain(active)
         self.worker.update(active, self.interval)
 
-    def format_reading(self, reading: Reading | None) -> str:
+    def format_reading(
+            self,
+            reading: Reading | None,
+            *,
+            metric: Metric | None = None,
+    ) -> str:
         if reading is None:
+            if metric is not None:
+                started = self.metric_waiting_since.get(metric)
+
+                if started is not None and time.monotonic() - started < 5.0:
+                    return "Waiting"
+
             return display(None)
 
         return display(
             reading,
             unit=self.network_units.unit(reading.metric),
+        )
+
+    def format_metric(self, metric: Metric) -> str:
+        return self.format_reading(
+            self.latest.get(metric),
+            metric=metric,
         )
 
     @Slot(object)
