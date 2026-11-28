@@ -176,7 +176,7 @@ follow the instructions below.
 Clone the repository:
 
 ```bash
-git clone https://github.com/fwextx/syscat.git
+git clone https://github.com/extxx/syscat.git
 cd syscat
 ```
 
